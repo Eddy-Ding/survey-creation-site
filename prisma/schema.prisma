@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  password    String
+  firstName   String
+  lastName    String
+  phone       String
+  dateOfBirth DateTime
+  street      String
+  city        String
+  state       String
+  zipcode     String
+  role        Role      @default(USER)
+  requiresAdditionalInfo Boolean @default(false)
+  resetToken  String?
+  resetTokenExpiry DateTime?
+  availableBalance Decimal @default(0.00) @db.Decimal(10,2)
+  totalEarned     Decimal @default(0.00) @db.Decimal(10,2)
+  totalRedeemed   Decimal @default(0.00) @db.Decimal(10,2)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  responses SurveyResponse[]
+  surveyAccess SurveyUserAccess[]
+  redemptions Redemption[]
+
+  @@map("users")
+}
+
+model Survey {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  isPublic    Boolean  @default(false)
+  isActive    Boolean  @default(false)
+  allowedUserIds String[] @default([])
+  rewardAmount Decimal @default(0.00) @db.Decimal(10,2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions Question[]
+  responses SurveyResponse[]
+  allowedUsers SurveyUserAccess[]
+
+  @@map("surveys")
+}
+
+model SurveyUserAccess {
+  id       String @id @default(cuid())
+  surveyId String
+  userId   String
+  
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([surveyId, userId])
+  @@map("survey_user_access")
+}
+
+model Question {
+  id       String      @id @default(cuid())
+  surveyId String
+  text     String
+  type     QuestionType
+  options  String[]    @default([])
+  required Boolean     @default(false)
+  order    Int
+
+  survey  Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@map("questions")
+}
+
+model SurveyResponse {
+  id       String   @id @default(cuid())
+  userId   String
+  surveyId String
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  survey  Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@unique([userId, surveyId])
+  @@map("survey_responses")
+}
+
+model Answer {
+  id         String @id @default(cuid())
+  questionId String
+  responseId String
+  value      String
+
+  question Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  response SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+
+  @@map("answers")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Redemption {
+  id          String   @id @default(cuid())
+  userId      String
+  amount      Decimal  @db.Decimal(10,2)
+  status      RedemptionStatus @default(PENDING)
+  method      String   // e.g., "PayPal", "Bank Transfer", "Gift Card"
+  details     String?  // Payment details like email, account info
+  requestedAt DateTime @default(now())
+  processedAt DateTime?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("redemptions")
+}
+
+enum RedemptionStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  REJECTED
+}
+
+enum QuestionType {
+  TEXT
+  MULTIPLE_CHOICE
+  CHECKBOX
+  RATING
+}
